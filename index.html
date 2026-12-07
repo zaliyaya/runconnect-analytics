@@ -849,6 +849,23 @@ function render() {
     </div>
   </section>
 
+  ${single && R?.feed ? (() => {
+    const F = R.feed;
+    const PF = i0 > 0 ? S.weeks[i0 - 1].report?.feed : null;
+    const groups = [
+      ['Публикации', [['Оригинальные посты', 'posts'], ['Личные посты', 'personal'], ['Клубные посты', 'club'], ['Авторы публикаций', 'authors'], ['Публиковавшие клубы', 'publishingClubs'], ['Репосты без комментария', 'reposts'], ['Репосты с комментарием', 'quotes']]],
+      ['Вовлечённость', [['Комментарии', 'comments'], ['Ответы на комментарии', 'replies'], ['Авторы комментариев', 'commenters'], ['Лайки постов', 'postLikes'], ['Лайки комментариев', 'commentLikes'], ['Пересылки в чаты', 'forwards']]],
+      ['Вложения и модерация', [['Посты с фото', 'photo'], ['Посты с видео', 'video'], ['Посты с событием', 'attachedEvent'], ['Посты с карточкой клуба', 'attachedClub'], ['Видимые посты', 'visible'], ['Удалённые посты', 'deleted'], ['Жалобы за неделю', 'reports']]],
+    ];
+    return `<section class="block" aria-labelledby="h-feed">
+      <div class="bhead"><h2 id="h-feed">Лента и вовлечённость</h2><p>Grafana · действия за выбранную неделю по МСК</p></div>
+      <div class="panel tscroll"><table><thead><tr><th>Показатель</th><th>Неделя</th>${PF ? '<th>Предыдущая неделя</th>' : ''}</tr></thead>
+      ${groups.map(([group, metrics]) => `<tbody><tr><th scope="rowgroup" colspan="${PF ? 3 : 2}">${esc(group)}</th></tr>
+      ${metrics.map(([label, key]) => `<tr><th scope="row">${esc(label)}</th><td>${fmt(F[key])}</td>${PF ? `<td>${fmt(PF[key])}</td>` : ''}</tr>`).join('')}</tbody>`).join('')}</table>
+      <p class="muted">Учитываются действия к постам любого возраста. Лайки — только неснятые. Видимость и удаление отражают состояние постов на момент сверки. Один пост может содержать несколько типов вложений.</p></div>
+    </section>`;
+  })() : ''}
+
   ${sec('h-st', 'Сторы', 'App Store и Google Play по неделям', secStores + `<details class="tbl"><summary>Сторы — таблица</summary><div class="tscroll"><table><thead><tr><th>Неделя</th><th>Показы</th><th>Страница</th><th>Уник.</th><th>Первые загр.</th><th>Повторные</th><th>Установки iOS</th><th>Установки Android</th></tr></thead><tbody>${storeTable}</tbody></table></div></details>`)}
   ${sec('h-us', 'Пользователи', 'База, связанные аккаунты и отток', secUsers)}
   ${sec('h-ac', 'Активность', 'Как часто открывают приложение и общаются', secActivity)}
