@@ -715,6 +715,9 @@ function render() {
   const L = single ? R?.growth?.landing : null;
   const reg = regOf(A);
   const iosDl = A.stores.ios_first_downloads, playIn = A.play.installs;
+  const feedPosts = S.plat === 'all' && sel.every(w => w.report?.feed?.posts != null)
+    ? sel.reduce((total, w) => total + w.report.feed.posts, 0)
+    : null;
   const fsteps = [
     S.plat === 'all' && iosDl != null && playIn != null ? { n: 'Установки', src: `iOS ${fmt(iosDl)} · Android ${fmt(playIn)}`, v: iosDl + playIn } : null,
     S.plat === 'ios' && iosDl != null ? { n: 'Первые загрузки iOS', src: 'App Store Connect', v: iosDl } : null,
@@ -724,12 +727,13 @@ function render() {
     S.plat === 'all' ? { n: 'Прошли онбординг', src: 'База · текущий статус', v: A.kpi.onboarded, ofReg: true } : null,
     S.plat === 'all' ? { n: 'Первое действие за 7 дней', src: 'событие, клуб, свайп', v: A.kpi.activated, k: 'activated', ofReg: true } : null,
     S.plat === 'all' ? { n: 'Вернулись за 7 дней', src: 'База', v: A.kpi.ret_w1, k: 'ret_w1', ofReg: true } : null,
+    feedPosts != null ? { n: 'Публикации постов в ленту', src: 'Grafana · оригинальные посты всех авторов', v: feedPosts, independent: true } : null,
   ].filter(Boolean);
   const fmax = Math.max(1, ...fsteps.map(f => f.v || 0));
   const funnel = fsteps.map((f, i) => {
     const conv = f.ofReg ? pct(f.v, reg) : (i ? pct(f.v, fsteps[i - 1].v) : null);
     const ctext = conv == null ? '—' : (!f.ofReg && conv > 100 ? 'больше предыдущего шага: приходят не только через него' : fmt(conv) + (f.ofReg ? '% от регистраций' : '% от предыдущего шага'));
-    return `${i ? `<div class="fconv">↓ ${ctext}</div>` : ''}
+    return `${i && !f.independent ? `<div class="fconv">↓ ${ctext}</div>` : ''}
     <div class="fstep"><div class="lbl">${esc(f.n)}${flag(f.k)}<small>${esc(f.src)}</small></div>
     <div class="fbar"><b style="width:${Math.max(0.5, (f.v || 0) / fmax * 100)}%"></b></div><div class="fv num">${fmt(f.v)}</div></div>`;
   }).join('');
