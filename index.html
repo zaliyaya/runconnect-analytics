@@ -661,6 +661,18 @@ function render() {
              { name: 'Сделали целевое действие', color: E2.c, get: p => coh(p) ? pct(g(p.w, 'kpi.activated'), coh(p)) : null }] });
   const pf = v => v == null ? '—' : fmt(v) + '%';
   const r7 = pct(A.kpi.ret_w1, A.kpi.reg), r1 = pct(A.kpi.ret_d1, A.kpi.reg), ra = pct(A.kpi.activated, A.kpi.reg);
+  const feedWeek = sel.slice().reverse().find(w => w.report?.feed);
+  const F = feedWeek?.report.feed;
+  const PF = feedWeek ? S.weeks[S.weeks.indexOf(feedWeek) - 1]?.report?.feed : null;
+  const feedHistory = S.weeks.slice(0, i1 + 1).filter(w => w.report?.feed).slice(-Math.max(8, n));
+  const feedSelFrom = feedHistory.filter(w => w.week < A.first).length;
+  const feedColor = { posts: 'var(--l-1)', comments: 'var(--l-4)', likes: 'var(--l-5)' };
+  const publicationCard = F ? `<div class="panel cp">
+    <div class="cpt"><h3>Опубликовали пост или репост</h3><span class="mono">Grafana · ${esc(feedWeek.label)}</span></div>
+    <div class="cpv"><span class="v num">${fmt(F.authors)}</span>${delta(F.authors, PF?.authors)}${PF ? `<span class="prev">неделей раньше: ${fmt(PF.authors)}</span>` : ''}</div>
+    <p class="cpn">Уникальные авторы публикаций за неделю по всем платформам. Число авторов показано отдельной метрикой вовлечённости.</p>
+    <a href="#h-feed">Динамика публикаций и реакций ↓</a>
+  </div>` : '';
   const engBlock = `<section class="block" aria-labelledby="h-eng">
     <div class="bhead"><h2 id="h-eng">Вовлечённость</h2><p>Пользуются ли приложением и возвращаются ли новички</p></div>
     <div class="cgrid">
@@ -680,6 +692,7 @@ function render() {
         <div class="chart" data-c="${retId}"></div>
         <p class="cpn">Каждая точка — люди, зарегистрировавшиеся в эту неделю. «Вернулись» — сделали в приложении хоть что-то после дня регистрации. «Целевое действие» — записались на событие, вступили в клуб, свайпнули или создали событие в первые 7 дней, включая день регистрации — поэтому эта линия может быть выше «вернулись». Недели, где регистраций меньше 5, не показаны: проценты там случайные. Последняя неделя предварительная, пока не прошло 7 дней.</p>
       </div>
+      ${publicationCard}
     </div>
   </section>`;
 
@@ -849,20 +862,42 @@ function render() {
     </div>
   </section>
 
-  ${single && R?.feed ? (() => {
-    const F = R.feed;
-    const PF = i0 > 0 ? S.weeks[i0 - 1].report?.feed : null;
+  ${F ? (() => {
+    const series = [
+      { name: 'Публикации', color: feedColor.posts, get: f => f.posts + f.reposts + f.quotes },
+      { name: 'Комментарии и ответы', color: feedColor.comments, get: f => f.comments + f.replies },
+      { name: 'Лайки постов', color: feedColor.likes, get: f => f.postLikes },
+    ];
+    const feedId = slotId({ type: 'line', pts: feedHistory.map(w => ({ w, key: w.week, label: w.label, xl: dnum(w.week) })),
+      selFrom: feedSelFrom, h: 248, aria: 'Публикации, комментарии и лайки постов по неделям',
+      series: series.map(x => ({ ...x, get: p => x.get(p.w.report.feed) })) });
+    const status = [
+      ['Видимые посты', F.visible],
+      ['Удалённые посты', F.deleted],
+      ['Жалобы за неделю', F.reports],
+    ];
     const groups = [
       ['Публикации', [['Оригинальные посты', 'posts'], ['Личные посты', 'personal'], ['Клубные посты', 'club'], ['Авторы публикаций', 'authors'], ['Публиковавшие клубы', 'publishingClubs'], ['Репосты без комментария', 'reposts'], ['Репосты с комментарием', 'quotes']]],
       ['Вовлечённость', [['Комментарии', 'comments'], ['Ответы на комментарии', 'replies'], ['Авторы комментариев', 'commenters'], ['Лайки постов', 'postLikes'], ['Лайки комментариев', 'commentLikes'], ['Пересылки в чаты', 'forwards']]],
       ['Вложения и модерация', [['Посты с фото', 'photo'], ['Посты с видео', 'video'], ['Посты с событием', 'attachedEvent'], ['Посты с карточкой клуба', 'attachedClub'], ['Видимые посты', 'visible'], ['Удалённые посты', 'deleted'], ['Жалобы за неделю', 'reports']]],
     ];
     return `<section class="block" aria-labelledby="h-feed">
-      <div class="bhead"><h2 id="h-feed">Лента и вовлечённость</h2><p>Grafana · действия за выбранную неделю по МСК</p></div>
-      <div class="panel tscroll"><table><thead><tr><th>Показатель</th><th>Неделя</th>${PF ? '<th>Предыдущая неделя</th>' : ''}</tr></thead>
+      <div class="bhead"><h2 id="h-feed">Лента и вовлечённость</h2><p>Grafana · ${esc(feedWeek.label)} · МСК</p></div>
+      <div class="panel cp">
+        <div class="cpt"><h3>Динамика публикаций и реакций</h3></div>
+        ${legendHtml(feedId, series.map(x => ({ name: x.name, color: x.color, v: x.get(F), delta: PF ? delta(x.get(F), x.get(PF)) : '' })))}
+        <div class="chart" data-c="${feedId}"></div>
+        <p class="cpn">Публикации включают оригинальные посты и репосты. Лайки — только неснятые. Реакции учитываются по дате действия, в том числе к более ранним постам.</p>
+      </div>
+      <div class="panel cp" style="margin-top:16px">
+        <div class="cpt"><h3>Состояние публикаций</h3></div>
+        <div class="stats">${status.map(([label, count]) => `<div class="stat"><span class="eyebrow">${esc(label)}</span><span class="v num">${fmt(count)}</span></div>`).join('')}</div>
+        <p class="cpn">${fmt(F.personal)} личных и ${fmt(F.club)} клубных постов. Статусы сверены на момент сбора данных.</p>
+      </div>
+      <details class="tbl"><summary>Подробные показатели ленты</summary><div class="tscroll"><table><thead><tr><th>Показатель</th><th>Неделя</th>${PF ? '<th>Предыдущая неделя</th>' : ''}</tr></thead>
       ${groups.map(([group, metrics]) => `<tbody><tr><th scope="rowgroup" colspan="${PF ? 3 : 2}">${esc(group)}</th></tr>
       ${metrics.map(([label, key]) => `<tr><th scope="row">${esc(label)}</th><td>${fmt(F[key])}</td>${PF ? `<td>${fmt(PF[key])}</td>` : ''}</tr>`).join('')}</tbody>`).join('')}</table>
-      <p class="muted">Учитываются действия к постам любого возраста. Лайки — только неснятые. Видимость и удаление отражают состояние постов на момент сверки. Один пост может содержать несколько типов вложений.</p></div>
+      <p class="cpn">Один пост может содержать несколько типов вложений.</p></div></details>
     </section>`;
   })() : ''}
 
