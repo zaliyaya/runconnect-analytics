@@ -911,7 +911,7 @@ function renderLanding() {
     const ds = range(a, b).map(day).filter(Boolean); if (!ds.length) return null;
     const t = k => ds.reduce((s, r) => s + r[ix(k)], 0);
     const v = t('visits');
-    return { visits: v, visitors: t('visitors'), views: t('views'), ad: t('adVisits'), as: t('clicksAppStore'), gp: t('clicksGooglePlay'),
+    return { visits: v, visitors: (single && a === first && b === last ? S.weeks[i0].report?.growth?.landing?.visitors : null) ?? t('visitors'), views: t('views'), ad: t('adVisits'), as: t('clicksAppStore'), gp: t('clicksGooglePlay'),
       bounce: v ? ds.reduce((s, r) => s + r[ix('bounce')] * r[ix('visits')], 0) / v : null,
       time: v ? ds.reduce((s, r) => s + r[ix('timeSec')] * r[ix('visits')], 0) / v : null };
   }
