@@ -365,6 +365,13 @@ const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return i
 const monday = s => { const d = D(s); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return iso(d); };
 const dshort = ws => { const d = D(ws); return d.getDate() + ' ' + MONTHS[d.getMonth()]; };
 const dnum = ws => { const d = D(ws); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0'); };
+function weekAxisLabel(start) {
+  const end = addDays(start, 6);
+  const a = D(start), b = D(end);
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()}–${dshort(end)}`
+    : `${dshort(start)} – ${dshort(end)}`;
+}
 const g = (w, path) => path.split('.').reduce((o, k) => o == null ? undefined : o[k], w);
 function rangeLabel(a, b) { // a: первый день, b: последний день
   const x = D(a), y = D(b);
@@ -449,8 +456,9 @@ function colChart(s, W) {
   for (let i = n - 1; i >= 0; i -= k) lab.add(i);
   let imax = -1; tot.forEach((v, i) => { if (v != null && (imax < 0 || v > tot[imax])) imax = i; });
   if (imax >= 0 && !lab.has(imax)) { [...lab].forEach(i => { if (Math.abs(i - imax) < k) lab.delete(i); }); lab.add(imax); }
-  const long = n <= 14 && step >= 46;
-  const xw = long ? 46 : 38, kx = Math.max(1, Math.ceil(xw / step));
+  const labels = s.weeks.map(w => weekAxisLabel(w.week));
+  const xw = Math.max(...labels.map(label => label.length)) * 6.6 + 10;
+  const kx = Math.max(1, Math.ceil(xw / step));
   let o = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.aria || '')}">`;
   o += `<line class="grid" x1="0" x2="${W}" y1="${y(max)}" y2="${y(max)}"></line><text class="ax" x="0" y="${y(max) - 5}">${fv(max)}</text>`;
   o += `<line class="base" x1="0" x2="${W}" y1="${H - B}" y2="${H - B}"></line>`;
@@ -465,7 +473,7 @@ function colChart(s, W) {
                : `<rect x="${x0}" y="${sg.y0}" width="${bw}" height="${h}" fill="${s.series[sg.j].color}"${dim}></rect>`;
     });
     if (tot[i] != null && lab.has(i)) o += `<text class="val${i < s.selFrom ? ' dim' : ''}" style="font-size:${fs}px" x="${cx}" y="${y(tot[i]) - 6}" text-anchor="middle">${fv(tot[i])}</text>`;
-    if ((n - 1 - i) % kx === 0) o += `<text class="xl" x="${Math.min(Math.max(cx, xw / 2), W - xw / 2)}" y="${H - B + 17}" text-anchor="middle">${long ? dshort(w.week) : dnum(w.week)}</text>`;
+    if ((n - 1 - i) % kx === 0) o += `<text class="xl" x="${Math.min(Math.max(cx, xw / 2), W - xw / 2)}" y="${H - B + 17}" text-anchor="middle">${esc(labels[i])}</text>`;
     const tip = `<b>${esc(w.label)}</b>` + (s.series.length > 1 ? s.series.map((x, j) => `<br>${esc(x.name)}: ${fv(vals[i][j])}`).join('') + `<br>Всего: ${fv(tot[i])}` : `<br>${fv(tot[i])}`);
     o += `<rect class="hit" x="${step * i}" y="0" width="${step}" height="${H}" fill="transparent" data-tip="${esc(tip)}"></rect>`;
   });
@@ -595,7 +603,7 @@ function render() {
   const foOf = a => a && FOK[S.plat] ? a.fb[FOK[S.plat]] : null;
   const foW = w => FOK[S.plat] ? (g(w, 'fb.' + FOK[S.plat]) ?? null) : null;
   const regW = w => S.plat === 'all' ? g(w, 'kpi.reg') : (g(w, 'platform.' + S.plat) ?? 0);
-  const wpts = chart.map(w => ({ key: w.week, label: w.label, xl: chart.length <= 14 ? dshort(w.week) : dnum(w.week), w }));
+  const wpts = chart.map(w => ({ key: w.week, label: w.label, xl: weekAxisLabel(w.week), w }));
   const mainId = slotId({ type: 'line', pts: wpts, selFrom, h: 300, aria: 'Установки, первые открытия приложения и регистрации по неделям',
     series: [{ name: 'Установки', color: C3.inst, get: p => instW(p.w) }, { name: 'Первые открытия', color: C3.open, get: p => foW(p.w) }, { name: 'Регистрации', color: C3.reg, get: p => regW(p.w) }] });
   const instA = instOf(A), foA = foOf(A), regA = regOf(A);
@@ -832,7 +840,7 @@ function render() {
   ${opensBlock}
   ${engBlock}
 
-  <p class="chartnote">Столбчатые графики ниже — по неделям ${esc(chartRange)}, подписана дата начала недели.${selFrom > 0 ? ' Бледные столбцы и серая полоса на линиях — недели до выбранного периода, для контекста.' : ''} Точное значение любой недели — при наведении и в таблице внизу.</p>
+  <p class="chartnote">Столбчатые графики ниже — по неделям ${esc(chartRange)}, подписаны даты начала и конца недели.${selFrom > 0 ? ' Бледные столбцы и серая полоса на линиях — недели до выбранного периода, для контекста.' : ''} Точное значение любой недели — при наведении и в таблице внизу.</p>
 
   ${R ? `<section class="block" aria-labelledby="h-an">
     <div class="bhead"><h2 id="h-an">Что произошло и почему${single ? '' : ' · неделя ' + esc(repWeek.label)}</h2><p>${single ? 'Аномалия: отклонение больше ±15% к прошлой неделе или больше 2σ от нормы за 8 недель' : 'Разбор сохранён по неделям; показан последний в выбранном периоде'}</p></div>
@@ -868,7 +876,7 @@ function render() {
       { name: 'Комментарии и ответы', color: feedColor.comments, get: f => f.comments + f.replies },
       { name: 'Лайки постов', color: feedColor.likes, get: f => f.postLikes },
     ];
-    const feedId = slotId({ type: 'line', pts: feedHistory.map(w => ({ w, key: w.week, label: w.label, xl: dnum(w.week) })),
+    const feedId = slotId({ type: 'line', pts: feedHistory.map(w => ({ w, key: w.week, label: w.label, xl: weekAxisLabel(w.week) })),
       selFrom: feedSelFrom, h: 248, aria: 'Публикации, комментарии и лайки постов по неделям',
       series: series.map(x => ({ ...x, get: p => x.get(p.w.report.feed) })) });
     const status = [
